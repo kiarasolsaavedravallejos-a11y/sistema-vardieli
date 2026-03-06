@@ -1,15 +1,4 @@
 <!DOCTYPE html>
-<html lang="en">
-
-  <head>
-    <meta charset="UTF-8">
-    <title>Untitled</title>
-    
-
-  </head>
-    
-  <body>
-  <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
@@ -18,6 +7,12 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    
     <style>
         /* ===== TODOS LOS ESTILOS EXISTENTES SE MANTIENEN IGUAL ===== */
         * {
@@ -1263,6 +1258,136 @@
             color: #ef4444;
         }
 
+        /* ===== NUEVOS ESTILOS PARA NOTIFICACIONES ===== */
+        .notification-bell {
+            position: relative;
+            cursor: pointer;
+            font-size: 20px;
+            color: #4361ee;
+            margin-right: 15px;
+        }
+
+        .notification-badge {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            background: #ef4444;
+            color: white;
+            border-radius: 50%;
+            width: 18px;
+            height: 18px;
+            font-size: 11px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+
+        .notifications-panel {
+            position: fixed;
+            top: 80px;
+            right: 20px;
+            width: 350px;
+            max-height: 500px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            z-index: 1000;
+            display: none;
+            overflow: hidden;
+            border: 1px solid #e2e8f0;
+        }
+
+        .dark-theme .notifications-panel {
+            background: #1e293b;
+            border-color: #334155;
+        }
+
+        .notifications-panel.active {
+            display: block;
+        }
+
+        .notifications-header {
+            background: #4361ee;
+            color: white;
+            padding: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .notifications-header h3 {
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .notifications-header button {
+            background: none;
+            border: none;
+            color: white;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .notifications-list {
+            max-height: 400px;
+            overflow-y: auto;
+            padding: 10px;
+        }
+
+        .notification-item {
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            background: #f8fafc;
+            border-left: 4px solid;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+        }
+
+        .dark-theme .notification-item {
+            background: #0f172a;
+        }
+
+        .notification-item:hover {
+            transform: translateX(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+
+        .notification-item.unread {
+            background: #e8f0fe;
+        }
+
+        .dark-theme .notification-item.unread {
+            background: #1e293b;
+        }
+
+        .notification-item.stock { border-color: #f59e0b; }
+        .notification-item.venta { border-color: #10b981; }
+        .notification-item.pago { border-color: #4361ee; }
+        .notification-item.pedido { border-color: #8b5cf6; }
+
+        .notification-time {
+            font-size: 11px;
+            color: #64748b;
+            margin-top: 5px;
+            display: block;
+        }
+
+        .notification-close {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            color: #94a3b8;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .notification-close:hover {
+            color: #ef4444;
+        }
+
         /* ===== MEDIA QUERIES PARA MÓVIL ===== */
         @media (max-width: 768px) {
             /* Sidebar oculto por defecto en móvil */
@@ -1337,6 +1462,13 @@
             .user-info {
                 width: 100%;
                 justify-content: space-between;
+            }
+            
+            /* Notificaciones en móvil */
+            .notifications-panel {
+                width: 300px;
+                right: 10px;
+                top: 70px;
             }
             
             /* Modales */
@@ -1503,6 +1635,12 @@
                 <div class="user-info">
                     <span id="empresaNombre" style="font-weight:500; color:#4361ee;">Vardieli</span>
                     
+                    <!-- Campana de notificaciones -->
+                    <div class="notification-bell" onclick="toggleNotifications()">
+                        <i class="fas fa-bell"></i>
+                        <span class="notification-badge" id="notificationBadge">0</span>
+                    </div>
+                    
                     <button class="theme-toggle" onclick="toggleTheme()">
                         <i class="fas fa-moon" id="themeIcon"></i>
                     </button>
@@ -1516,6 +1654,17 @@
                 </div>
             </div>
 
+            <!-- Panel de notificaciones -->
+            <div id="notificationsPanel" class="notifications-panel">
+                <div class="notifications-header">
+                    <h3><i class="fas fa-bell"></i> Notificaciones</h3>
+                    <button onclick="marcarTodasComoLeidas()">Marcar todas como leídas</button>
+                </div>
+                <div class="notifications-list" id="notificationsList">
+                    <!-- Las notificaciones se cargarán dinámicamente -->
+                </div>
+            </div>
+
             <div id="sectionsContainer"></div>
         </div>
     </div>
@@ -1524,6 +1673,24 @@
     <div id="ventasSystem" style="display:none;"></div>
 
     <script>
+        // =============================================
+        // CONFIGURACIÓN DE FIREBASE - ¡REEMPLAZA ESTO CON TUS DATOS!
+        // =============================================
+        // Después de crear tu proyecto en Firebase, ve a Configuración del proyecto > Tus apps
+        // y pega aquí el objeto firebaseConfig que te proporciona Firebase.
+        const firebaseConfig = {
+            apiKey: "AIzaSyC5Uz0g66Z5U_8pZp6cXZ7l1k1hBz0X0X0", // ← REEMPLAZA
+            authDomain: "vardieli-textil.firebaseapp.com", // ← REEMPLAZA
+            projectId: "vardieli-textil", // ← REEMPLAZA
+            storageBucket: "vardieli-textil.appspot.com", // ← REEMPLAZA
+            messagingSenderId: "123456789012", // ← REEMPLAZA
+            appId: "1:123456789012:web:abc123def456" // ← REEMPLAZA
+        };
+
+        // Inicializar Firebase
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
         // =============================================
         // CONFIGURACIÓN INICIAL - DATOS DE LA EMPRESA
         // =============================================
@@ -1550,6 +1717,243 @@
             info: (m) => Toast.show(m, 'info'),
             warning: (m) => Toast.show(m, 'warning')
         };
+
+        // Sistema de Notificaciones (local, no se sincroniza)
+        const NotificationSystem = {
+            notificaciones: [],
+            umbralStockMinimo: 5,
+            umbralVentaGrande: 1000, // Bs para considerar venta grande
+            
+            init() {
+                // Cargar notificaciones guardadas
+                const saved = localStorage.getItem('vardieliNotificaciones');
+                if (saved) {
+                    this.notificaciones = JSON.parse(saved);
+                }
+                this.verificarStockMinimo();
+                this.verificarPedidosPendientes();
+                this.verificarPagosPendientes();
+                this.actualizarBadge();
+                this.renderizarNotificaciones();
+                
+                // Verificar cada 5 minutos
+                setInterval(() => {
+                    this.verificarStockMinimo();
+                    this.verificarPedidosPendientes();
+                    this.verificarPagosPendientes();
+                }, 300000);
+            },
+            
+            agregar(tipo, mensaje, datos = {}) {
+                const notificacion = {
+                    id: Date.now() + Math.random().toString(36).substr(2, 6),
+                    tipo: tipo, // 'stock', 'venta', 'pago', 'pedido'
+                    mensaje: mensaje,
+                    fecha: new Date().toISOString(),
+                    leida: false,
+                    datos: datos
+                };
+                
+                this.notificaciones.unshift(notificacion);
+                
+                // Mantener solo últimas 50 notificaciones
+                if (this.notificaciones.length > 50) {
+                    this.notificaciones = this.notificaciones.slice(0, 50);
+                }
+                
+                this.guardar();
+                this.actualizarBadge();
+                this.renderizarNotificaciones();
+                
+                // Mostrar toast según tipo
+                if (tipo === 'stock') Toast.warning(mensaje);
+                else if (tipo === 'venta') Toast.success(mensaje);
+                else if (tipo === 'pago') Toast.info(mensaje);
+                else if (tipo === 'pedido') Toast.warning(mensaje);
+                
+                return notificacion.id;
+            },
+            
+            verificarStockMinimo() {
+                if (!AppState.data) return;
+                
+                AppState.data.variantes.forEach(variante => {
+                    if (variante.stock <= this.umbralStockMinimo) {
+                        const producto = AppState.data.productos.find(p => p.id === variante.productoId);
+                        if (producto) {
+                            const mensaje = `Stock crítico: ${producto.nombre} - Talla ${variante.talla} - ${variante.color.split(' (')[0]} (${variante.stock} unidades)`;
+                            
+                            // Verificar si ya existe una notificación similar no leída
+                            const existe = this.notificaciones.some(n => 
+                                !n.leida && 
+                                n.tipo === 'stock' && 
+                                n.mensaje === mensaje
+                            );
+                            
+                            if (!existe) {
+                                this.agregar('stock', mensaje, { productoId: producto.id, varianteId: variante.id });
+                            }
+                        }
+                    }
+                });
+            },
+            
+            verificarVentaGrande(venta) {
+                if (venta.total >= this.umbralVentaGrande) {
+                    const mensaje = `💰 Venta grande: ${venta.cliente.nombre} - Bs ${venta.total.toFixed(2)}`;
+                    this.agregar('venta', mensaje, { ventaId: venta.id });
+                }
+            },
+            
+            verificarPedidosPendientes() {
+                if (!AppState.data) return;
+                
+                AppState.data.pedidos.forEach(pedido => {
+                    const totalPendiente = pedido.items.reduce((sum, item) => {
+                        return sum + (item.cantidad - (item.recibido || 0));
+                    }, 0);
+                    
+                    if (totalPendiente > 0) {
+                        const mensaje = `📦 Pedido #${pedido.numero} pendiente: ${totalPendiente} items por recibir`;
+                        
+                        const existe = this.notificaciones.some(n => 
+                            !n.leida && 
+                            n.tipo === 'pedido' && 
+                            n.mensaje === mensaje
+                        );
+                        
+                        if (!existe) {
+                            this.agregar('pedido', mensaje, { pedidoId: pedido.id });
+                        }
+                    }
+                });
+            },
+            
+            verificarPagosPendientes() {
+                if (!AppState.data) return;
+                
+                const hoy = new Date();
+                AppState.data.empleados.forEach(empleado => {
+                    // Verificar si tiene pagos pendientes del mes
+                    const mesActual = hoy.getMonth();
+                    const añoActual = hoy.getFullYear();
+                    
+                    const pagoMes = AppState.data.pagosEmpleados?.find(p => 
+                        p.empleadoId === empleado.id && 
+                        new Date(p.fecha).getMonth() === mesActual &&
+                        new Date(p.fecha).getFullYear() === añoActual
+                    );
+                    
+                    if (!pagoMes && empleado.activo) {
+                        const mensaje = `👤 Pago pendiente: ${empleado.nombre} - Sueldo Bs ${empleado.sueldoBase}`;
+                        
+                        const existe = this.notificaciones.some(n => 
+                            !n.leida && 
+                            n.tipo === 'pago' && 
+                            n.mensaje.includes(empleado.nombre)
+                        );
+                        
+                        if (!existe) {
+                            this.agregar('pago', mensaje, { empleadoId: empleado.id });
+                        }
+                    }
+                });
+            },
+            
+            marcarComoLeida(id) {
+                const notif = this.notificaciones.find(n => n.id === id);
+                if (notif) {
+                    notif.leida = true;
+                    this.guardar();
+                    this.actualizarBadge();
+                    this.renderizarNotificaciones();
+                }
+            },
+            
+            marcarTodasComoLeidas() {
+                this.notificaciones.forEach(n => n.leida = true);
+                this.guardar();
+                this.actualizarBadge();
+                this.renderizarNotificaciones();
+            },
+            
+            eliminar(id) {
+                this.notificaciones = this.notificaciones.filter(n => n.id !== id);
+                this.guardar();
+                this.actualizarBadge();
+                this.renderizarNotificaciones();
+            },
+            
+            guardar() {
+                localStorage.setItem('vardieliNotificaciones', JSON.stringify(this.notificaciones));
+            },
+            
+            actualizarBadge() {
+                const badge = document.getElementById('notificationBadge');
+                if (badge) {
+                    const noLeidas = this.notificaciones.filter(n => !n.leida).length;
+                    badge.textContent = noLeidas;
+                    badge.style.display = noLeidas > 0 ? 'flex' : 'none';
+                }
+            },
+            
+            renderizarNotificaciones() {
+                const lista = document.getElementById('notificationsList');
+                if (!lista) return;
+                
+                if (this.notificaciones.length === 0) {
+                    lista.innerHTML = '<div class="text-center" style="padding: 20px; color: #64748b;">No hay notificaciones</div>';
+                    return;
+                }
+                
+                let html = '';
+                this.notificaciones.forEach(notif => {
+                    const fecha = new Date(notif.fecha);
+                    const hora = fecha.toLocaleTimeString();
+                    const fechaStr = fecha.toLocaleDateString();
+                    
+                    let icono = '';
+                    switch(notif.tipo) {
+                        case 'stock': icono = '⚠️'; break;
+                        case 'venta': icono = '💰'; break;
+                        case 'pago': icono = '👤'; break;
+                        case 'pedido': icono = '📦'; break;
+                        default: icono = '📌';
+                    }
+                    
+                    html += `
+                        <div class="notification-item ${notif.tipo} ${!notif.leida ? 'unread' : ''}" onclick="NotificationSystem.marcarComoLeida('${notif.id}')">
+                            <span class="notification-close" onclick="event.stopPropagation(); NotificationSystem.eliminar('${notif.id}')">
+                                <i class="fas fa-times"></i>
+                            </span>
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <span style="font-size: 20px;">${icono}</span>
+                                <div>
+                                    <strong>${notif.mensaje}</strong>
+                                    <small class="notification-time">${fechaStr} ${hora}</small>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+                
+                lista.innerHTML = html;
+            },
+            
+            alHacerVenta(venta) {
+                this.verificarVentaGrande(venta);
+            }
+        };
+
+        // Función para alternar panel de notificaciones
+        function toggleNotifications() {
+            const panel = document.getElementById('notificationsPanel');
+            panel.classList.toggle('active');
+        }
+
+        function marcarTodasComoLeidas() {
+            NotificationSystem.marcarTodasComoLeidas();
+        }
 
         // Función para mostrar/ocultar contraseña
         function togglePasswordVisibility(inputId, iconElement) {
@@ -1672,21 +2076,68 @@
             cantidadSeleccionada: 1
         };
 
-        // Cargar datos de localStorage
-        try {
-            const saved = localStorage.getItem('vardieliData');
-            if (saved) {
-                AppState.data = JSON.parse(saved);
-            } else {
-                AppState.data = crearDatosIniciales();
+        // Función para cargar datos desde Firebase
+        async function cargarDatosDesdeFirebase() {
+            try {
+                const docRef = db.collection('empresa').doc('Vardieli');
+                const docSnap = await docRef.get();
+                
+                if (docSnap.exists) {
+                    AppState.data = docSnap.data();
+                    console.log('Datos cargados desde Firebase');
+                } else {
+                    // Si no existe, crear datos iniciales
+                    AppState.data = crearDatosIniciales();
+                    await guardarDatosEnFirebase();
+                    console.log('Datos iniciales creados en Firebase');
+                }
+                
+                // Actualizar UI
+                actualizarInfoEmpresa();
+                cargarDashboard();
+                
+            } catch (error) {
+                console.error('Error cargando desde Firebase:', error);
+                Toast.error('Error al conectar con la base de datos');
+                
+                // Fallback a localStorage
+                try {
+                    const saved = localStorage.getItem('vardieliData');
+                    if (saved) {
+                        AppState.data = JSON.parse(saved);
+                        Toast.warning('Usando datos locales (sin conexión)');
+                    } else {
+                        AppState.data = crearDatosIniciales();
+                    }
+                } catch (e) {
+                    AppState.data = crearDatosIniciales();
+                }
             }
-        } catch (e) {
-            console.error('Error cargando datos:', e);
-            AppState.data = crearDatosIniciales();
         }
 
-        function saveData() {
-            localStorage.setItem('vardieliData', JSON.stringify(AppState.data));
+        // Función para guardar datos en Firebase
+        async function guardarDatosEnFirebase() {
+            if (!AppState.data) return;
+            
+            try {
+                await db.collection('empresa').doc('Vardieli').set(AppState.data);
+                console.log('Datos guardados en Firebase');
+                
+                // También guardar en localStorage como respaldo local
+                localStorage.setItem('vardieliData', JSON.stringify(AppState.data));
+                
+            } catch (error) {
+                console.error('Error guardando en Firebase:', error);
+                Toast.error('Error al guardar en la nube. Los datos se guardaron localmente.');
+                
+                // Guardar en localStorage como fallback
+                localStorage.setItem('vardieliData', JSON.stringify(AppState.data));
+            }
+        }
+
+        // Sobrescribir la función saveData para que use Firebase
+        async function saveData() {
+            await guardarDatosEnFirebase();
         }
 
         // ===== FUNCIONES PARA MÓVIL =====
@@ -2773,7 +3224,7 @@
         }
 
         // ===== FUNCIONES DE LOGIN PRINCIPAL =====
-        function login() {
+        async function login() {
             const username = document.getElementById('loginUsername').value;
             const password = document.getElementById('loginPassword').value;
 
@@ -2784,20 +3235,26 @@
                     rol: 'admin'
                 };
                 
-                iniciarSesion();
+                await iniciarSesion();
                 return;
             }
 
             Toast.error('Credenciales incorrectas');
         }
 
-        function iniciarSesion() {
+        async function iniciarSesion() {
             document.getElementById('loginScreen').style.display = 'none';
             document.getElementById('mainSystem').style.display = 'block';
             
             document.getElementById('userNameText').textContent = 'Administrador';
-            document.getElementById('empresaNombre').textContent = AppState.data.empresa.nombre;
-                        
+            document.getElementById('empresaNombre').textContent = AppState.data ? AppState.data.empresa.nombre : 'Vardieli';
+            
+            // Cargar datos desde Firebase
+            await cargarDatosDesdeFirebase();
+            
+            // Inicializar sistema de notificaciones
+            NotificationSystem.init();
+            
             actualizarInfoEmpresa();
             generarNavegacion();
             cargarDashboard();
@@ -3141,7 +3598,7 @@
         }
 
         // =============================================
-        // PUNTO DE VENTA (POS) MEJORADO (ADMIN) - CORREGIDO
+        // PUNTO DE VENTA (POS) MEJORADO (ADMIN)
         // =============================================
         function cargarPOS() {            
             if (!AppState.data) {
@@ -4027,6 +4484,9 @@
             
             AppState.data.ventas.push(venta);
             
+            // Notificar venta grande
+            NotificationSystem.verificarVentaGrande(venta);
+            
             AppState.clienteActual.totalCompras = (AppState.clienteActual.totalCompras || 0) + venta.total;
             AppState.clienteActual.puntos = (AppState.clienteActual.puntos || 0) + Math.floor(venta.total / 10);
             
@@ -4315,6 +4775,9 @@
             cerrarModal();
             cargarInventario();
             Toast.success('Producto creado');
+            
+            // Verificar stock después de crear producto
+            NotificationSystem.verificarStockMinimo();
         }
 
         function editarProducto(id) {            
@@ -4480,6 +4943,9 @@
             cerrarModal();
             cargarInventario();
             Toast.success('Producto actualizado correctamente');
+            
+            // Verificar stock después de actualizar
+            NotificationSystem.verificarStockMinimo();
         }
 
         function eliminarProducto(id) {            
@@ -4749,6 +5215,9 @@
             `;
             
             document.getElementById('sectionsContainer').innerHTML = html;
+            
+            // Verificar pagos pendientes
+            NotificationSystem.verificarPagosPendientes();
         }
 
         function mostrarFormEmpleado(empleado = null) {            
@@ -4933,6 +5402,9 @@
             saveData();
             cerrarModal();
             Toast.success('Pago registrado');
+            
+            // Actualizar notificaciones de pagos
+            NotificationSystem.verificarPagosPendientes();
         }
 
         // =============================================
@@ -5054,6 +5526,9 @@
             `;
             
             document.getElementById('sectionsContainer').innerHTML = html;
+            
+            // Verificar pedidos pendientes
+            NotificationSystem.verificarPedidosPendientes();
         }
 
         function eliminarPedido(id) {            
@@ -5856,6 +6331,9 @@
             AppState.data.empresa.iva = parseFloat(document.getElementById('configIva').value);
             AppState.data.empresa.stockMinimo = parseInt(document.getElementById('configStock').value);
             
+            // Actualizar umbral de stock mínimo en notificaciones
+            NotificationSystem.umbralStockMinimo = AppState.data.empresa.stockMinimo;
+            
             saveData();
             actualizarInfoEmpresa();
             Toast.success('Configuración guardada');
@@ -5902,10 +6380,18 @@
         // Inicializar
         generarNavegacion();
         actualizarInfoEmpresa();
+        
+        // Cerrar panel de notificaciones al hacer clic fuera
+        document.addEventListener('click', function(event) {
+            const panel = document.getElementById('notificationsPanel');
+            const bell = document.querySelector('.notification-bell');
+            
+            if (panel && panel.classList.contains('active') && 
+                !panel.contains(event.target) && 
+                !bell.contains(event.target)) {
+                panel.classList.remove('active');
+            }
+        });
     </script>
 </body>
-</html>
-    
-  </body>
-  
 </html>
